@@ -21,7 +21,7 @@ The mod uses 100 by default if no configuration file exists. The limit is valida
 - DataCenter Tycoon Steam build **27475435** (Windows)
 - UE4SS **4.0.0**
 - DCT ModKit **0.8.4**
-- Single-player only; co-op is not supported.
+- Co-op: untested. The mod is currently intended for single-player; co-op compatibility has not been confirmed.
 
 The native hook is build-specific and refuses to activate on unsupported game binaries. The configurable spare-blade limit is applied separately through the ModKit tweak API.
 
@@ -41,8 +41,4 @@ Install the Visual Studio C++ x64 build tools and extract DCT ModKit 0.8.4 (incl
 pwsh -File ./build-release.ps1 -ModKitPath 'C:\path\to\DCTModKit-v0.8.4'
 ```
 
-The script builds the native library from `native/technicians.cpp` and creates `dist/DCTTechnicianShift-v1.1.0.zip` without installing anything into the game. The ModKit header is not redistributed in the mod ZIP.
-
-## 日本語
-
-時間停止中も雇用した技術者が設備の点検・修理と予備ブレードの交換を続けます。ModRack Launcherの設定から予備ブレードの上限を8〜100枚（初期値100枚）で変更できます。ゲームを再起動して反映し、実際の目標数はゲーム内で設定してください。追加キー操作は不要です。シングルプレイヤー専用です。
+The script builds the native library from `native/technicians.cpp` and creates `dist/DCTTechnicianShift-v1.1.1.zip` without installing anything into the game. The ModKit header is not redistributed in the mod ZIP.

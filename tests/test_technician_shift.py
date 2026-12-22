@@ -60,6 +60,11 @@ class TechnicianShiftTest(unittest.TestCase):
     def test_launcher_manifest(self):
         manifest = json.loads((MOD / "mod.json").read_text(encoding="utf-8"))
         setting = manifest["settings"][0]
+        self.assertEqual(manifest["coop"], "testing")
+        self.assertNotIn("descriptions", manifest)
+        self.assertIsInstance(setting["label"], str)
+        self.assertIsInstance(setting["help"], str)
+        self.assertTrue(setting["label"].isascii() and setting["help"].isascii())
         self.assertEqual(setting["key"], "max_blade_spares")
         self.assertEqual(setting["type"], "number")
         self.assertEqual((setting["min"], setting["max"], setting["step"]), (8, 100, 1))

@@ -1,15 +1,12 @@
 {
   "id": "DCTTechnicianShift",
   "name": "DCT Technician Shift",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "author": "uta1508",
   "description": "Keeps hired technicians working during Time Stop and lets you configure the maximum blade spare target from 8 to 100.",
-  "descriptions": {
-    "ja": "時間停止中も技術者が作業を続け、ブレードの予備設定の上限を8〜100枚で変更できます。"
-  },
   "min_modkit": "0.8.4",
   "multiplayer": "host_only",
-  "coop": "not_supported",
+  "coop": "testing",
   "settings": [
     {
       "key": "max_blade_spares",
@@ -18,14 +15,8 @@
       "min": 8,
       "max": 100,
       "step": 1,
-      "label": {
-        "en": "Maximum blade spares",
-        "ja": "予備ブレードの上限"
-      },
-      "help": {
-        "en": "Maximum spare blades you can set in the game's blade settings. The vanilla limit is 8. Choose the actual spare target in-game. Before lowering this limit, reduce the in-game target accordingly.",
-        "ja": "ゲーム内で設定できる予備ブレードの目標数の上限です。標準は8枚です。上限を下げる前に、ゲーム内の目標数も下げてください。"
-      }
+      "label": "Maximum blade spares",
+      "help": "Maximum spare blades you can set in the game's blade settings. The vanilla limit is 8. Choose the actual spare target in-game. Before lowering this limit, reduce the in-game target accordingly."
     }
   ]
 }
