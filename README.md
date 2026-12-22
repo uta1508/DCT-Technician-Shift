@@ -41,4 +41,4 @@ Install the Visual Studio C++ x64 build tools and extract DCT ModKit 0.8.4 (incl
 pwsh -File ./build-release.ps1 -ModKitPath 'C:\path\to\DCTModKit-v0.8.4'
 ```
 
-The script builds the native library from `native/technicians.cpp` and creates `dist/DCTTechnicianShift-v1.1.1.zip` without installing anything into the game. The ModKit header is not redistributed in the mod ZIP.
+The script builds the native library from `native/technicians.cpp` and creates `dist/DCTTechnicianShift-v1.0.0.zip` without installing anything into the game. The ModKit header is not redistributed in the mod ZIP.

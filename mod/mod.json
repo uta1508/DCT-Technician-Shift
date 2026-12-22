@@ -1,7 +1,7 @@
 {
   "id": "DCTTechnicianShift",
   "name": "DCT Technician Shift",
-  "version": "1.1.1",
+  "version": "1.0.0",
   "author": "uta1508",
   "description": "Keeps hired technicians working during Time Stop and lets you configure the maximum blade spare target from 8 to 100.",
   "min_modkit": "0.8.4",

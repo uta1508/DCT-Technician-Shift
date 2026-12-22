@@ -1,0 +1,115 @@
+name: Publish formal Technician Shift v1.0.0
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/formal-release-v1.0.0.yml']
+
+permissions:
+  contents: write
+
+concurrency:
+  group: technician-shift-formal-v1.0.0
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Build from source using verified DCT ModKit 0.8.4
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $archive = Join-Path $env:RUNNER_TEMP 'DCTModKit-v0.8.4.zip'
+          Invoke-WebRequest 'https://github.com/ModworksDCT/DCTModKit/releases/download/v0.8.4/DCTModKit-v0.8.4.zip' -OutFile $archive
+          if ((Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash.ToLowerInvariant() -ne 'b65274b92a9cd0b62e3aa2c30b452c87e1e3eace7dc4c10c0a56fc82ba2f9fa3') {
+            throw 'DCT ModKit archive hash mismatch.'
+          }
+          $extracted = Join-Path $env:RUNNER_TEMP 'modkit'
+          Expand-Archive -LiteralPath $archive -DestinationPath $extracted
+          $headers = @(Get-ChildItem -LiteralPath $extracted -Recurse -File -Filter dctmk_hooks.h | Where-Object { $_.Directory.Name -eq 'native' })
+          if ($headers.Count -ne 1) { throw 'Expected exactly one ModKit native header.' }
+          & ./build-release.ps1 -ModKitPath $headers[0].Directory.Parent.FullName
+          if ($LASTEXITCODE -ne 0) { throw 'Build failed.' }
+          $zip = Join-Path $PWD 'dist/DCTTechnicianShift-v1.0.0.zip'
+          $z = [IO.Compression.ZipFile]::OpenRead($zip)
+          try {
+            $expected = @('DCTTechnicianShift/main.lua','DCTTechnicianShift/mod.json','DCTTechnicianShift/dll/TechnicianShift.dll','DCTTechnicianShift/tweaks/spares.json')
+            $actual = @($z.Entries | Where-Object Length -GT 0 | ForEach-Object { $_.FullName.Replace('\','/') })
+            if (Compare-Object $expected $actual) { throw 'Unexpected release ZIP structure.' }
+          } finally { $z.Dispose() }
+      - name: Replace development releases with formal v1.0.0
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if ($env:GITHUB_REPOSITORY -ne 'uta1508/DCT-Technician-Shift') { throw 'Unexpected repository.' }
+          $tag = 'DCTTechnicianShift-v1.0.0'
+          $asset = 'DCTTechnicianShift-v1.0.0.zip'
+          $zip = Join-Path $PWD "dist/$asset"
+          $hash = (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash.ToLowerInvariant()
+          $oldId = 492395113
+          $oldCommit = '87f2bb8a9d2169fae882ff04193819e83ddf97d6'
+          $prefix = "repos/$env:GITHUB_REPOSITORY"
+          function Get-Releases {
+            $json = gh api "$prefix/releases?per_page=100"
+            if ($LASTEXITCODE -ne 0) { throw 'Could not inspect releases.' }
+            return ($json | ConvertFrom-Json)
+          }
+          $all = @(Get-Releases)
+          $current = $all | Where-Object tag_name -EQ $tag
+          if ($current -and $current.id -eq $oldId) {
+            $ref = gh api "$prefix/git/ref/tags/$tag" | ConvertFrom-Json
+            if ($LASTEXITCODE -ne 0 -or $ref.object.sha -ne $oldCommit) { throw 'Old release tag changed unexpectedly.' }
+            gh release delete $tag --repo $env:GITHUB_REPOSITORY --yes --cleanup-tag
+            if ($LASTEXITCODE -ne 0) { throw 'Failed to remove old v1.0.0 release.' }
+            $current = $null
+          }
+          if (!$current) {
+            @'
+          Keeps hired technicians working during Time Stop and lets you configure the maximum blade spare target from 8 to 100.
+
+          Co-op: testing
+
+          ### Features
+          - Hired technicians continue inspecting, repairing, and replacing blades during Time Stop.
+          - Configure the maximum blade spare target (8–100, default 100) in ModRack Launcher settings.
+          - No additional keybinds are required.
+
+          ### Requirements
+          - DataCenter Tycoon Steam build 27475435 (Windows)
+          - UE4SS 4.0.0
+          - DCT ModKit 0.8.4
+
+          Co-op compatibility has not been confirmed. Back up your save before using mods.
+          The native DLL is built from the source in this repository. See the README for installation instructions.
+          '@ | Set-Content -LiteralPath release-notes.md -Encoding utf8
+            gh release create $tag $zip --repo $env:GITHUB_REPOSITORY --target $env:GITHUB_SHA --title 'DCT Technician Shift 1.0.0' --notes-file release-notes.md --latest
+            if ($LASTEXITCODE -ne 0) { throw 'Formal release publication failed.' }
+          }
+          $publishedJson = gh api "$prefix/releases/tags/$tag"
+          if ($LASTEXITCODE -ne 0) { throw 'Could not verify formal release.' }
+          $published = $publishedJson | ConvertFrom-Json
+          $refJson = gh api "$prefix/git/ref/tags/$tag"
+          if ($LASTEXITCODE -ne 0) { throw 'Could not verify formal tag.' }
+          $ref = $refJson | ConvertFrom-Json
+          $binary = $published.assets | Where-Object name -EQ $asset
+          if ($published.id -eq $oldId -or $published.draft -or $published.prerelease -or !$binary -or $binary.state -ne 'uploaded' -or $binary.digest -ne "sha256:$hash" -or $ref.object.sha -ne $env:GITHUB_SHA) {
+            throw 'Formal release verification failed; old development releases have not been deleted.'
+          }
+          foreach ($previous in @(
+            @{ tag = 'DCTTechnicianShift-v1.1.0'; id = 492401278 },
+            @{ tag = 'DCTTechnicianShift-v1.1.1'; id = 492409438 }
+          )) {
+            $matches = @(Get-Releases | Where-Object tag_name -EQ $previous.tag)
+            if (!$matches.Count) { continue }
+            if ($matches.Count -ne 1 -or $matches[0].id -ne $previous.id) { throw "Unexpected release id for $($previous.tag)." }
+            gh release delete $previous.tag --repo $env:GITHUB_REPOSITORY --yes
+            if ($LASTEXITCODE -ne 0) { throw "Failed to remove $($previous.tag)." }
+          }
+          $remaining = @(Get-Releases)
+          if ($remaining.Count -ne 1 -or $remaining[0].id -ne $published.id) { throw 'Unexpected release list; inspect manually.' }
