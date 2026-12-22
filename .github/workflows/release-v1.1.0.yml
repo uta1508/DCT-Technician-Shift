@@ -1,0 +1,76 @@
+name: Publish Technician Shift v1.1.0
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/release-v1.1.0.yml']
+
+permissions:
+  contents: write
+
+concurrency:
+  group: technician-shift-v1.1.0
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Build from source using verified DCT ModKit 0.8.4
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $archive = Join-Path $env:RUNNER_TEMP 'DCTModKit-v0.8.4.zip'
+          Invoke-WebRequest 'https://github.com/ModworksDCT/DCTModKit/releases/download/v0.8.4/DCTModKit-v0.8.4.zip' -OutFile $archive
+          if ((Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash.ToLowerInvariant() -ne 'b65274b92a9cd0b62e3aa2c30b452c87e1e3eace7dc4c10c0a56fc82ba2f9fa3') {
+            throw 'DCT ModKit archive hash mismatch.'
+          }
+          $extracted = Join-Path $env:RUNNER_TEMP 'modkit'
+          Expand-Archive -LiteralPath $archive -DestinationPath $extracted
+          $headers = @(Get-ChildItem -LiteralPath $extracted -Recurse -File -Filter dctmk_hooks.h | Where-Object { $_.Directory.Name -eq 'native' })
+          if ($headers.Count -ne 1) { throw 'Expected exactly one ModKit native header.' }
+          & ./build-release.ps1 -ModKitPath $headers[0].Directory.Parent.FullName
+          if ($LASTEXITCODE -ne 0) { throw 'Build failed.' }
+          $zip = Join-Path $PWD 'dist/DCTTechnicianShift-v1.1.0.zip'
+          $z = [IO.Compression.ZipFile]::OpenRead($zip)
+          try {
+            $expected = @('DCTTechnicianShift/main.lua','DCTTechnicianShift/mod.json','DCTTechnicianShift/dll/TechnicianShift.dll','DCTTechnicianShift/tweaks/spares.json')
+            $actual = @($z.Entries | Where-Object Length -GT 0 | ForEach-Object { $_.FullName.Replace('\','/') })
+            if (Compare-Object $expected $actual) { throw 'Unexpected release ZIP structure.' }
+          } finally { $z.Dispose() }
+      - name: Publish release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $tag = 'DCTTechnicianShift-v1.1.0'
+          gh release view $tag --repo $env:GITHUB_REPOSITORY 2>$null
+          if ($LASTEXITCODE -eq 0) {
+            Write-Host 'Release already exists; leaving it unchanged.'
+            exit 0
+          }
+          @'
+          Keeps hired technicians working during Time Stop and lets you configure the maximum blade spare target from 8 to 100.
+
+          Co-op: not supported
+
+          JA: 時間停止中も技術者が作業を続け、ブレードの予備設定の上限を8〜100枚で変更できます。
+
+          ### What's new in 1.1.0
+          - Added a configurable maximum blade spare target in ModRack Launcher settings (8–100, default 100).
+          - The limit is validated at runtime; changes apply on game restart.
+          - The native technician hook is unchanged.
+
+          ### Requirements
+          - DataCenter Tycoon Steam build 27475435 (Windows)
+          - UE4SS 4.0.0
+          - DCT ModKit 0.8.4
+
+          The native DLL is built from the source in this repository. See the README for installation and build instructions.
+          '@ | Set-Content -LiteralPath release-notes.md -Encoding utf8
+          gh release create $tag 'dist/DCTTechnicianShift-v1.1.0.zip' --repo $env:GITHUB_REPOSITORY --target $env:GITHUB_SHA --title 'DCT Technician Shift 1.1.0' --notes-file release-notes.md
+          if ($LASTEXITCODE -ne 0) { throw 'Release publication failed.' }
