@@ -6,7 +6,7 @@
   "description": "Keeps hired technicians working during Time Stop and lets you configure the maximum blade spare target from 8 to 100.",
   "min_modkit": "0.8.4",
   "multiplayer": "host_only",
-  "coop": "testing",
+  "coop": "working",
   "settings": [
     {
       "key": "max_blade_spares",
@@ -16,7 +16,7 @@
       "max": 100,
       "step": 1,
       "label": "Maximum blade spares",
-      "help": "Maximum spare blades you can set in the game's blade settings. The vanilla limit is 8. Choose the actual spare target in-game. Before lowering this limit, reduce the in-game target accordingly."
+      "help": "Maximum spare blades you can set in the game's blade settings. The vanilla limit is 8. In co-op, only the host can set a target above 8. Choose the actual spare target in-game. Before lowering this limit, reduce the in-game target accordingly."
     }
   ]
 }

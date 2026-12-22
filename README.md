@@ -21,7 +21,7 @@ The mod uses 100 by default if no configuration file exists. The limit is valida
 - DataCenter Tycoon Steam build **27475435** (Windows)
 - UE4SS **4.0.0**
 - DCT ModKit **0.8.4**
-- Co-op: untested. The mod is currently intended for single-player; co-op compatibility has not been confirmed.
+- Co-op: tested. Technicians continue working during Time Stop. In testing, only the host could set a spare blade target above the vanilla limit of 8; guests were limited to 8.
 
 The native hook is build-specific and refuses to activate on unsupported game binaries. The configurable spare-blade limit is applied separately through the ModKit tweak API.
 

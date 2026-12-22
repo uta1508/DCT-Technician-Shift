@@ -1,0 +1,91 @@
+name: Finalize Technician Shift co-op metadata
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/finalize-coop-v1.0.0.yml']
+
+permissions:
+  contents: write
+
+concurrency:
+  group: technician-shift-finalize-coop-v1.0.0
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Build from source using verified DCT ModKit 0.8.4
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $archive = Join-Path $env:RUNNER_TEMP 'DCTModKit-v0.8.4.zip'
+          Invoke-WebRequest 'https://github.com/ModworksDCT/DCTModKit/releases/download/v0.8.4/DCTModKit-v0.8.4.zip' -OutFile $archive
+          if ((Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash.ToLowerInvariant() -ne 'b65274b92a9cd0b62e3aa2c30b452c87e1e3eace7dc4c10c0a56fc82ba2f9fa3') {
+            throw 'DCT ModKit archive hash mismatch.'
+          }
+          $extracted = Join-Path $env:RUNNER_TEMP 'modkit'
+          Expand-Archive -LiteralPath $archive -DestinationPath $extracted
+          $headers = @(Get-ChildItem -LiteralPath $extracted -Recurse -File -Filter dctmk_hooks.h | Where-Object { $_.Directory.Name -eq 'native' })
+          if ($headers.Count -ne 1) { throw 'Expected exactly one ModKit native header.' }
+          & ./build-release.ps1 -ModKitPath $headers[0].Directory.Parent.FullName
+          if ($LASTEXITCODE -ne 0) { throw 'Build failed.' }
+          $zip = Join-Path $PWD 'dist/DCTTechnicianShift-v1.0.0.zip'
+          $z = [IO.Compression.ZipFile]::OpenRead($zip)
+          try {
+            $expected = @('DCTTechnicianShift/main.lua','DCTTechnicianShift/mod.json','DCTTechnicianShift/dll/TechnicianShift.dll','DCTTechnicianShift/tweaks/spares.json')
+            $actual = @($z.Entries | Where-Object Length -GT 0 | ForEach-Object { $_.FullName.Replace('\','/') })
+            if (Compare-Object $expected $actual) { throw 'Unexpected release ZIP structure.' }
+          } finally { $z.Dispose() }
+      - name: Update the formal release with verified co-op metadata
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if ($env:GITHUB_REPOSITORY -ne 'uta1508/DCT-Technician-Shift') { throw 'Unexpected repository.' }
+          $tag = 'DCTTechnicianShift-v1.0.0'
+          $asset = 'DCTTechnicianShift-v1.0.0.zip'
+          $zip = Join-Path $PWD "dist/$asset"
+          $hash = (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash.ToLowerInvariant()
+          $prefix = "repos/$env:GITHUB_REPOSITORY"
+          $oldCommit = 'dc09dcafb91713eaffb96fb5a0b1df085d11dc12'
+          $current = gh api "$prefix/releases/tags/$tag" | ConvertFrom-Json
+          if ($LASTEXITCODE -ne 0 -or $current.id -ne 492416944) { throw 'Unexpected formal release.' }
+          $ref = gh api "$prefix/git/ref/tags/$tag" | ConvertFrom-Json
+          if ($LASTEXITCODE -ne 0 -or $ref.object.sha -notin @($oldCommit,$env:GITHUB_SHA)) { throw 'Formal tag changed unexpectedly.' }
+
+          @'
+          Keeps hired technicians working during Time Stop and lets you configure the maximum blade spare target from 8 to 100.
+
+          Co-op: working
+
+          ### Features
+          - Hired technicians continue inspecting, repairing, and replacing blades during Time Stop.
+          - Configure the maximum blade spare target (8–100, default 100) in ModRack Launcher settings.
+          - No additional keybinds are required.
+
+          ### Co-op compatibility
+          Technicians were confirmed to work during Time Stop in co-op. In testing, only the host could set a spare blade target above the vanilla limit of 8; guests were limited to 8.
+
+          ### Requirements
+          - DataCenter Tycoon Steam build 27475435 (Windows)
+          - UE4SS 4.0.0
+          - DCT ModKit 0.8.4
+
+          Back up your save before using mods. The native DLL is built from the source in this repository; see the README for installation instructions.
+          '@ | Set-Content -LiteralPath release-notes.md -Encoding utf8
+          gh release upload $tag $zip --clobber --repo $env:GITHUB_REPOSITORY
+          if ($LASTEXITCODE -ne 0) { throw 'Release asset upload failed.' }
+          gh api --method PATCH "$prefix/git/refs/tags/$tag" -f "sha=$env:GITHUB_SHA" -F force=true
+          if ($LASTEXITCODE -ne 0) { throw 'Tag update failed.' }
+          gh release edit $tag --repo $env:GITHUB_REPOSITORY --notes-file release-notes.md --latest
+          if ($LASTEXITCODE -ne 0) { throw 'Release note update failed.' }
+          $updated = gh api "$prefix/releases/tags/$tag" | ConvertFrom-Json
+          if ($LASTEXITCODE -ne 0) { throw 'Release verification failed.' }
+          $assetInfo = $updated.assets | Where-Object name -EQ $asset
+          if ($updated.prerelease -or $updated.draft -or $updated.body -notmatch '(?m)^Co-op: working\r?$' -or $assetInfo.digest -ne "sha256:$hash") { throw 'Updated release does not match the build.' }
