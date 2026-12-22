@@ -1,0 +1,10 @@
+{
+  "tweaks": [
+    {
+      "target": "settings:DCTBladeSettings",
+      "set": {
+        "MaxKeepSpares": 100
+      }
+    }
+  ]
+}
