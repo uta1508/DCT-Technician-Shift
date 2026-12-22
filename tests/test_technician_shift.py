@@ -60,6 +60,8 @@ class TechnicianShiftTest(unittest.TestCase):
     def test_launcher_manifest(self):
         manifest = json.loads((MOD / "mod.json").read_text(encoding="utf-8"))
         setting = manifest["settings"][0]
+        self.assertEqual(manifest["id"], "DCTTechnicianShift")
+        self.assertEqual(manifest["name"], "Technician Shift")
         self.assertEqual(manifest["coop"], "working")
         self.assertNotIn("descriptions", manifest)
         self.assertIsInstance(setting["label"], str)

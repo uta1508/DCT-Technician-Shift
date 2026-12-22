@@ -1,4 +1,4 @@
-# DCT Technician Shift
+# Technician Shift
 
 Keeps hired technicians working during Time Stop and lets you configure the maximum blade spare target from 8 to 100.
 
@@ -6,7 +6,7 @@ Technicians continue inspecting and repairing equipment and replacing blades whi
 
 ## Settings
 
-In ModRack Launcher, open DCT Technician Shift's settings and set **Maximum blade spares** to any integer from 8 (the vanilla limit) to 100 (default). Restart the game to apply the change. Then set the actual spare target through the normal in-game blade settings.
+In ModRack Launcher, open Technician Shift's settings and set **Maximum blade spares** to any integer from 8 (the vanilla limit) to 100 (default). Restart the game to apply the change. Then set the actual spare target through the normal in-game blade settings.
 
 You can also edit `config.json` in the installed mod folder:
 
